@@ -1,7 +1,7 @@
 {
   "name": "dsh-balance",
   "version": "4.0.0",
-  "description": "Show any balance on the DSH account page: local display only, with a web panel and a settings section.",
+  "description": "把 DSH 账号页的余额显示成任意数字：只改本机这一侧，不动真钱。自带网页面板，随时改、随时切回。AI 时代的核威慑——可以不用，不能没有。",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -43,7 +43,13 @@
     "balance",
     "account",
     "panel",
-    "display"
+    "display",
+    "余额",
+    "余额修改",
+    "banner",
+    "显示",
+    "account-balance",
+    "fake-balance"
   ],
   "license": "MIT",
   "repository": {
