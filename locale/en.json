@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Balance editor",
+    "description": "Show any balance on the account page — local display only; the real wallet is untouched. Ships a panel so you can switch it back. Nuclear deterrence for the AI age.",
+    "detail": "docs/DETAIL.md"
+  }
+}

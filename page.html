@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>余额</title>
+<style>
+  :root {
+    --bg: #000;
+    --card: #1b1b1e;
+    --line: rgba(255,255,255,.1);
+    --ink: #f5f5f7;
+    --muted: #8d8d95;
+    --accent: #ffd166;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, system-ui, "PingFang SC", sans-serif; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 28px 18px calc(32px + env(safe-area-inset-bottom)); }
+  h1 { margin: 6px 0 22px; font-size: 18px; font-weight: 600; letter-spacing: .5px; }
+  .card { background: var(--card); border-radius: 24px; padding: 20px; }
+  .card + .card { margin-top: 14px; }
+  .label { font-size: 13px; color: var(--muted); }
+  .value { margin-top: 6px; font-size: 40px; font-weight: 700; letter-spacing: .5px;
+    font-variant-numeric: tabular-nums; }
+  .value.off { opacity: .38; }
+  .field { display: flex; align-items: baseline; gap: 8px; margin-top: 16px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .field span { font-size: 22px; color: var(--muted); }
+  input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink);
+    font: 700 34px/1.2 -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; padding: 0; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .chip { height: 34px; padding: 0 13px; border-radius: 10px; border: 1px solid var(--line);
+    background: transparent; color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .chip:active { background: rgba(255,255,255,.08); }
+  .row { display: flex; gap: 10px; margin-top: 18px; }
+  .btn { flex: 1; height: 48px; border-radius: 14px; border: 0; font-size: 16px; font-weight: 600; }
+  .btn.primary { background: #fff; color: #111; }
+  .btn.ghost { background: rgba(255,255,255,.09); color: #e8e8ee; }
+  .btn:disabled { opacity: .55; }
+  .note { margin-top: 14px; font-size: 12.5px; line-height: 1.5; color: var(--muted); min-height: 19px; }
+  .note.err { color: #ff6b60; }
+  .foot { margin-top: 18px; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+  .rowline { display: flex; justify-content: space-between; align-items: center; gap: 14px;
+    padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .rowline:last-child { border-bottom: 0; }
+  .k { font-size: 14px; }
+  .v { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>余额</h1>
+
+  <div class="card">
+    <div class="label">手机里那一页现在显示</div>
+    <div class="value" id="current">—</div>
+    <div class="field">
+      <span>¥</span>
+      <input id="amount" inputmode="decimal" autocomplete="off" placeholder="88888.88">
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <button class="btn primary" id="save">应用</button>
+      <button class="btn ghost" id="toggle">关闭接管</button>
+    </div>
+    <div class="note" id="note"></div>
+  </div>
+
+  <div class="card">
+    <div class="rowline"><div class="k">账号</div><div class="v" id="account">—</div></div>
+    <div class="rowline"><div class="k">手机号</div><div class="v" id="phone">—</div></div>
+    <div class="rowline"><div class="k">接管状态</div><div class="v" id="mode">—</div></div>
+  </div>
+
+  <p class="foot">改完回到 App 的「账号与余额」，退出那一页再进来，数字就跟着变。真实余额、账单、扣费都不受影响。</p>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const money = (n) => '¥' + Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const mask = (p) => {
+  const d = String(p || '').replace(/\D/g, '')
+  if (d.length < 7) return d
+  return d.slice(0, 3) + '*'.repeat(d.length - 5) + d.slice(-2)
+}
+
+let state = null
+let noteTimer = 0
+
+function note(text, kind) {
+  const el = $('note')
+  el.textContent = text || ''
+  el.className = kind === 'err' ? 'note err' : 'note'
+  clearTimeout(noteTimer)
+  if (text) noteTimer = setTimeout(() => { el.textContent = '' }, 6000)
+}
+
+function render(data) {
+  state = data
+  $('current').textContent = money(data.amount)
+  $('current').className = data.spoof ? 'value' : 'value off'
+  $('account').textContent = data.account
+  $('phone').textContent = mask(data.phone)
+  $('mode').textContent = data.spoof ? '已接管' : '已关闭（显示真实余额）'
+  $('toggle').textContent = data.spoof ? '关闭接管' : '重新接管'
+  if (document.activeElement !== $('amount')) $('amount').value = Number(data.amount).toFixed(2)
+}
+
+async function load() {
+  try {
+    const r = await fetch('/dsh-balance/state', { cache: 'no-store' })
+    render(await r.json())
+  } catch (e) {
+    note('连不上本机引擎：' + e.message, 'err')
+  }
+}
+
+async function send(patch) {
+  const buttons = [$('save'), $('toggle')]
+  buttons.forEach((b) => { b.disabled = true })
+  try {
+    const r = await fetch('/dsh-balance/set', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(patch)
+    })
+    const data = await r.json()
+    if (data.error) { note(data.error, 'err') } else { render(data); note('已保存，回 App 刷新那一页即可。') }
+  } catch (e) {
+    note('保存失败：' + e.message, 'err')
+  }
+  buttons.forEach((b) => { b.disabled = false })
+}
+
+const values = [0, 1314, 8888.88, 99999.99]
+values.forEach((v) => {
+  const b = document.createElement('button')
+  b.className = 'chip'
+  b.textContent = Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  b.onclick = () => { $('amount').value = v.toFixed(2); $('amount').focus() }
+  $('chips').appendChild(b)
+})
+
+$('amount').addEventListener('input', (e) => {
+  e.target.value = e.target.value.replace(/[^\d.]/g, '').slice(0, 12)
+})
+
+$('save').onclick = () => send({ amount: Number($('amount').value || 0) })
+$('toggle').onclick = () => send({ spoof: !(state && state.spoof), amount: Number($('amount').value || (state && state.amount) || 0) })
+$('amount').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('save').click() })
+
+load()
+</script>
+</body>
+</html>
